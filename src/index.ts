@@ -9,6 +9,7 @@ import {
 import CommandExecutor from "./CommandExecutor.js";
 import TtyOutputReader from "./TtyOutputReader.js";
 import SendControlCharacter from "./SendControlCharacter.js";
+import SendKeys from "./SendKeys.js";
 
 const server = new Server(
   {
@@ -66,6 +67,20 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
           },
           required: ["letter"]
         }
+      },
+      {
+        name: "send_keys",
+        description: "Send literal keystrokes to the active iTerm terminal without pressing Enter.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            text: {
+              type: "string",
+              description: "The exact string of keys to send (e.g. \"q\", \"abc\")."
+            },
+          },
+          required: ["text"]
+        }
       }
     ]
   };
@@ -112,6 +127,18 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         content: [{
           type: "text",
           text: `Sent control character: Control-${letter.toUpperCase()}`
+        }]
+      };
+    }
+    case "send_keys": {
+      const text = String(request.params.arguments?.text ?? "");
+      const sender = new SendKeys();
+      await sender.send(text);
+
+      return {
+        content: [{
+          type: "text",
+          text: `Sent keys: ${text}`
         }]
       };
     }
