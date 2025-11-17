@@ -49,14 +49,22 @@ class CommandExecutor {
         await this._execPromise(`/usr/bin/osascript -e 'tell application "iTerm2" to tell current session of current window to write text "${escapedCommand}"'`);
       }
       
-      // Wait until iTerm2 reports that command processing is complete
+      // Wait briefly for iTerm2 to finish any in-flight work, but don't block forever
+      const processingDeadline = Date.now() + 5_000;
       while (await this.isProcessing()) {
+        if (Date.now() > processingDeadline) {
+          break;
+        }
         await sleep(100);
       }
       
       // Get the TTY path and check if it's waiting for user input
       const ttyPath = await this.retrieveTtyPath();
-      while (await this.isWaitingForUserInput(ttyPath) === false) {
+      const inputDeadline = Date.now() + 5_000;
+      while ((await this.isWaitingForUserInput(ttyPath)) === false) {
+        if (Date.now() > inputDeadline) {
+          break;
+        }
         await sleep(100);
       }
 
@@ -78,6 +86,7 @@ class CommandExecutor {
       fd = openSync(ttyPath, 'r');
       const tracker = new ProcessTracker();
       let belowThresholdTime = 0;
+      const deadline = Date.now() + 5_000;
       
       while (true) {
         try {
@@ -91,6 +100,7 @@ class CommandExecutor {
           } else {
             belowThresholdTime = 0;
           }
+          if (Date.now() > deadline) return true;
 
         } catch {
           return true;

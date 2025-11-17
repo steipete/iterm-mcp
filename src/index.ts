@@ -123,6 +123,15 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);
+
+  // Keep the event loop alive: with TTY stdin, the stdio transport doesn't hold
+  // an active handle after connect(), so the process can exit before mcporter
+  // sends the first message. Explicitly resume stdin and park the process until
+  // the parent terminates us.
+  process.stdin.resume();
+  // Hold an active timer so the event loop stays alive until the parent exits.
+  // Keep it referenced so Node doesn't decide to quit early.
+  setInterval(() => {}, 1_000_000);
 }
 
 main().catch((error) => {
