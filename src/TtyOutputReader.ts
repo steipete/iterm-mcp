@@ -1,7 +1,4 @@
-import { exec } from 'node:child_process';
-import { promisify } from 'node:util';
-
-const execPromise = promisify(exec);
+import { spawn } from 'node:child_process';
 
 export default class TtyOutputReader {
   static async call(linesOfOutput?: number) {
@@ -14,19 +11,33 @@ export default class TtyOutputReader {
   }
 
   static async retrieveBuffer(): Promise<string> {
-    const ascript = `
-      tell application "iTerm2"
-        tell front window
-          tell current session of current tab
-            set numRows to number of rows
-            set allContent to contents
-            return allContent
-          end tell
-        end tell
-      end tell
-    `;
-    
-    const { stdout: finalContent } = await execPromise(`osascript -e '${ascript}'`);
-    return finalContent.trim();
+    const ascript = `tell application "iTerm2"
+  tell front window
+    tell current session of current tab
+      set allContent to contents
+      return allContent
+    end tell
+  end tell
+end tell`;
+
+    return new Promise((resolve, reject) => {
+      const proc = spawn('osascript', []);
+      let stdout = '';
+      let stderr = '';
+
+      proc.stdout.on('data', (data) => { stdout += data; });
+      proc.stderr.on('data', (data) => { stderr += data; });
+
+      proc.on('close', (code) => {
+        if (code === 0) {
+          resolve(stdout.trim());
+        } else {
+          reject(new Error(`osascript failed: ${stderr}`));
+        }
+      });
+
+      proc.stdin.write(ascript);
+      proc.stdin.end();
+    });
   }
 }
